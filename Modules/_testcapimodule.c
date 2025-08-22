@@ -2555,6 +2555,20 @@ toggle_reftrace_printer(PyObject *ob, PyObject *arg)
     Py_RETURN_NONE;
 }
 
+static PyObject *
+builtin_method_qualname_owner_override_make_cfunction(PyObject *mod, PyObject *args)
+{
+    PyObject *selfobj;
+    PyObject *module = Py_None;
+    if (!PyArg_ParseTuple(args, "O|O", &selfobj, &module)) {
+        return NULL;
+    }
+    static PyMethodDef def = {
+        "f", (PyCFunction)_testcapi_return_none, METH_VARARGS, NULL
+    };
+    return PyCFunction_NewEx(&def, selfobj, module);
+}
+
 static PyMethodDef TestMethods[] = {
     {"set_errno",               set_errno,                       METH_VARARGS},
     {"test_config",             test_config,                     METH_NOARGS},
@@ -2649,6 +2663,8 @@ static PyMethodDef TestMethods[] = {
     {"test_atexit", test_atexit, METH_NOARGS},
     {"code_offset_to_line", _PyCFunction_CAST(code_offset_to_line), METH_FASTCALL},
     {"toggle_reftrace_printer", toggle_reftrace_printer, METH_O},
+    {"builtin_method_qualname_owner_override_make_cfunction",
+        builtin_method_qualname_owner_override_make_cfunction, METH_VARARGS},
     {NULL, NULL} /* sentinel */
 };
 

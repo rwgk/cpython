@@ -244,6 +244,44 @@ meth_get__qualname__(PyObject *self, void *closure)
         return PyUnicode_FromString(m->m_ml->ml_name);
     }
 
+    /* Optional override: if m->m_self defines __objclass__, honor it
+       as the "owning class/module" for qualname computation.
+       Semantics:
+         - __objclass__ is None or a module  -> bare name
+         - __objclass__ is a type            -> owner.__qualname__ + '.' + name
+         - anything else                     -> ignored (fall back to legacy rules) */
+    if (m->m_self != NULL) {
+        PyObject *owner = NULL;
+        int rc = _PyObject_LookupAttr(m->m_self, &_Py_ID(__objclass__), &owner);
+        if (rc < 0) {
+            return NULL;  /* error during lookup */
+        }
+        if (rc > 0) {  /* found */
+            if (owner == Py_None || PyModule_Check(owner)) {
+                Py_DECREF(owner);
+                return PyUnicode_FromString(m->m_ml->ml_name);
+            }
+            if (PyType_Check(owner)) {
+                PyObject *qn = PyObject_GetAttr(owner, &_Py_ID(__qualname__));
+                Py_DECREF(owner);
+                if (qn == NULL) {
+                    return NULL;
+                }
+                if (!PyUnicode_Check(qn)) {
+                    Py_DECREF(qn);
+                    PyErr_SetString(PyExc_TypeError,
+                        "<method>.__objclass__.__qualname__ is not a unicode object");
+                    return NULL;
+                }
+                PyObject *res = PyUnicode_FromFormat("%S.%s", qn, m->m_ml->ml_name);
+                Py_DECREF(qn);
+                return res;
+            }
+            Py_DECREF(owner);
+            /* fall back to legacy behavior */
+        }
+    }
+
     PyObject *type = PyType_Check(m->m_self) ? m->m_self : (PyObject*)Py_TYPE(m->m_self);
 
     PyObject *type_qualname = PyObject_GetAttr(type, &_Py_ID(__qualname__));
